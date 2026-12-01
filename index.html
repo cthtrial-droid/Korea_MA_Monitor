@@ -80,7 +80,7 @@
   .vp h3 small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:6px}
   .lg{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin-bottom:10px}
   .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-  .prow{display:grid;grid-template-columns:118px 1fr 92px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+  .prow{display:grid;grid-template-columns:168px 1fr 92px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
   .prow .lb{color:var(--muted);white-space:nowrap}
   .prow .bar{display:flex;height:18px;border-radius:4px;overflow:hidden;background:var(--panel2)}
   .prow .bar span{height:100%;border-right:1px solid var(--panel)}
@@ -144,7 +144,7 @@
   <div class="tabs"><span class="tab on" data-t="sum">요약 차트</span><span class="tab" data-t="seller">매도자 맵</span><span class="tab" data-t="buyer">매수자 맵</span></div>
   <div id="tab-sum">
   <div class="viz">
-    <div class="vp"><h3>진행단계 파이프라인<small>건수 · 유형별 구성 · 거래규모 합계</small></h3><div class="lg" id="v-lg"></div><div id="v-pipe"></div></div>
+    <div class="vp"><h3>진행단계 파이프라인<small>건수 · 유형별 구성 · 거래규모 합계 · 단계 정의는 막대에 마우스를 올리면 표시</small></h3><div class="lg" id="v-lg"></div><div id="v-pipe"></div></div>
     <div class="vp"><h3>거래규모 상위 10건<small>막대가 진할수록 진행단계 높음 · 클릭 시 표에서 검색</small></h3><div id="v-top"></div></div>
   </div>
   <div class="viz2 vp"><h3>최근 변동<small id="v-rc-sub"></small></h3><div id="v-recent"></div></div>
@@ -4305,8 +4305,8 @@ function kpi(list){
     const stop=list.filter(d=>d.stageRank===0), done=list.filter(d=>d.stageRank>0&&isDone(d));
     const live=list.filter(d=>d.stageRank>0&&!isDone(d)), firm=live.filter(d=>d.stageRank===5), nego=live.filter(d=>d.stageRank<5);
     const wk=list.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&daysBetween(d.date,META.asOf)>=0&&daysBetween(d.date,META.asOf)<=7);
-    setK(1,'진행 중 딜',live.length+' <small>건</small>',`본계약·우협 ${firm.length} · 협상·탐색 ${nego.length}`);
-    setK(2,'진행 중 거래규모',fmt(sz(live)),`본계약·우협 ${fmt(sz(firm))} · 협상·탐색 ${fmt(sz(nego))}(거론치 포함)`);
+    setK(1,'진행 중 딜',live.length+' <small>건</small>',`본계약 이상(5단계) ${firm.length} · 협상·탐색(1~4단계) ${nego.length}`);
+    setK(2,'진행 중 거래규모',fmt(sz(live)),`본계약 이상 ${fmt(sz(firm))} · 협상·탐색 ${fmt(sz(nego))}(거론치 포함)`);
     setK(3,'최근 7일',list.filter(d=>age(d)<=7).length+' <small>건 신규</small>',`단계 변동 ${wk.length}건 · 오늘 신규 ${list.filter(d=>age(d)<=0).length}건`);
     setK(4,'종결 / 중단·원점',done.length+' <small>/ '+stop.length+' 건</small>',`종결 ${fmt(sz(done))} · 중단 ${fmt(sz(stop))} — 진행 중 합계에서 제외`);
     setK(5,'한화그룹 관련',list.filter(d=>d.hanwha).length+' <small>건</small>',`진행 중 ${live.filter(d=>d.hanwha).length}건`);
@@ -4362,17 +4362,19 @@ render();
   const jump=q=>{const el=document.getElementById('q');el.value=q;state.q=q;render();document.querySelector('.controls').scrollIntoView({behavior:'smooth'});};
   window.__jump=jump;
   document.getElementById('v-lg').innerHTML=ORDER.map(t=>`<span><i style="background:${TC[t]}"></i>${t} ${DEALS.filter(d=>d.type===t).length}</span>`).join('');
+  const STG=['중단·무산','검토·물밑 타진','매각 착수·예비입찰','본입찰·숏리스트','우협·MOU','본계약(SPA)·종결'];
+  const STGD=['매각 철회·협상 결렬·계약 해제 등으로 원점 회귀','매각 검토·자문사 선정·원매자 물밑 접촉 등 공식 절차 전','주관사 선정·티저 배포·예비입찰, 원매자 협의 개시','본입찰·숏리스트 압축·본실사·단독 협상(우협 미확정)','우선협상대상자 선정 또는 구속력 있는 MOU, SPA 미체결','SPA·공개매수 등 본계약 체결 이후(종결 포함)'];
   const maxN=Math.max(...[0,1,2,3,4,5].map(r=>DEALS.filter(d=>d.stageRank===r).length));
   let ph='';
   for(let r=5;r>=0;r--){
     const L=DEALS.filter(d=>d.stageRank===r), sz=L.reduce((s,d)=>s+(d.size||0),0);
     const segs=ORDER.map(t=>{const n=L.filter(d=>d.type===t).length;return n?`<span title="${t} ${n}건" style="width:${n/maxN*100}%;background:${TC[t]}"></span>`:'';}).join('');
-    ph+=`<div class="prow"><span class="lb">${r===5?'5단계 · 우협·본계약↑':r+'단계'}</span><div class="bar">${segs}</div><span class="vl">${L.length}건 <small>${fmt(sz)}</small></span></div>`;
+    ph+=`<div class="prow" title="${r}단계 ${STG[r]}: ${STGD[r]}"><span class="lb">${r}단계 · ${STG[r]}</span><div class="bar">${segs}</div><span class="vl">${L.length}건 <small>${fmt(sz)}</small></span></div>`;
   }
   document.getElementById('v-pipe').innerHTML=ph;
   const SH=['#3b4a63','#35588c','#3567ad','#3b78cc','#4f8fe6','#7ab0ff'];
   const top=[...DEALS].filter(d=>d.size>0).sort((a,b)=>b.size-a.size).slice(0,10), mx=top.length?top[0].size:1;
-  document.getElementById('v-top').innerHTML=top.map(d=>`<div class="trow" onclick="__jump(${esc(JSON.stringify(String(d.target).replace(/\s*\(.*$/,'')))})" title="${esc(d.target)} · ${d.stageRank}단계"><span class="nm">${short(d.target)}${d.hanwha?'<span class="hw">한화</span>':''}</span><div class="bar" style="width:${Math.max(d.size/mx*100,2)}%;background:${SH[d.stageRank]}"></div><span class="vl">${fmt(d.size)}</span></div>`).join('');
+  document.getElementById('v-top').innerHTML=top.map(d=>`<div class="trow" onclick="__jump(${esc(JSON.stringify(String(d.target).replace(/\s*\(.*$/,'')))})" title="${esc(d.target)} · ${d.stageRank}단계 ${STG[d.stageRank]}"><span class="nm">${short(d.target)}${d.hanwha?'<span class="hw">한화</span>':''}</span><div class="bar" style="width:${Math.max(d.size/mx*100,2)}%;background:${SH[d.stageRank]}"></div><span class="vl">${fmt(d.size)}</span></div>`).join('');
   const WIN=7, recent=DEALS.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&daysBetween(d.date,META.asOf)<=WIN&&daysBetween(d.date,META.asOf)>=0)
     .sort((a,b)=>b.date.localeCompare(a.date)||b.size-a.size).slice(0,12);
   const tag=d=>{
