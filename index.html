@@ -71,6 +71,38 @@
   footer{margin-top:22px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);padding-top:14px}
   .count{color:var(--muted);font-size:12.5px;margin-left:auto}
   @media(max-width:880px){.kpis{grid-template-columns:repeat(2,1fr)}body{padding:14px}}
+  /* 요약 시각화 (2026-12-01 추가) */
+  .viz{display:grid;grid-template-columns:1.05fr 1fr;gap:14px;margin-bottom:14px}
+  .viz2{margin-bottom:20px}
+  .vp{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .vp h3{font-size:13.5px;font-weight:700;margin-bottom:10px}
+  .vp h3 small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:6px}
+  .lg{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin-bottom:10px}
+  .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .prow{display:grid;grid-template-columns:118px 1fr 92px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+  .prow .lb{color:var(--muted);white-space:nowrap}
+  .prow .bar{display:flex;height:18px;border-radius:4px;overflow:hidden;background:var(--panel2)}
+  .prow .bar span{height:100%;border-right:1px solid var(--panel)}
+  .prow .vl{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .prow .vl small{color:var(--muted)}
+  .trow{display:grid;grid-template-columns:minmax(0,190px) 1fr 52px;gap:8px;align-items:center;margin:5px 0;font-size:12px;cursor:pointer}
+  .trow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trow .bar{height:14px;border-radius:0 4px 4px 0}
+  .trow .vl{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+  .trow:hover .nm{color:var(--accent2)}
+  .rrow{display:grid;grid-template-columns:44px 74px 1fr;gap:10px;align-items:start;padding:7px 0;border-top:1px solid var(--line);font-size:12.5px;cursor:pointer}
+  .rrow:first-of-type{border-top:none}
+  .rrow:hover b{color:var(--accent2)}
+  .rrow .dt{color:var(--muted);font-variant-numeric:tabular-nums}
+  .rrow .tg{font-size:11px;font-weight:700;padding:2px 0;border-radius:6px;text-align:center}
+  .rrow .tx{color:var(--muted)}
+  .rrow .tx b{color:var(--text);font-weight:700}
+  .g-reset{background:rgba(239,68,68,.18);color:#f87171}
+  .g-done{background:rgba(34,197,94,.18);color:var(--green)}
+  .g-new{background:rgba(59,130,246,.2);color:#60a5fa}
+  .g-delay{background:rgba(245,158,11,.18);color:var(--amber)}
+  .g-move{background:rgba(159,176,200,.15);color:var(--muted)}
+  @media(max-width:980px){.viz{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -86,6 +118,12 @@
     <div class="kpi"><div class="label">신규 포착(오늘)</div><div class="val" id="k-new">–</div></div>
     <div class="kpi"><div class="label">한화그룹 관련</div><div class="val" id="k-hw">–</div></div>
   </div>
+
+  <div class="viz">
+    <div class="vp"><h3>진행단계 파이프라인<small>건수 · 유형별 구성 · 거래규모 합계</small></h3><div class="lg" id="v-lg"></div><div id="v-pipe"></div></div>
+    <div class="vp"><h3>거래규모 상위 10건<small>막대가 진할수록 진행단계 높음 · 클릭 시 표에서 검색</small></h3><div id="v-top"></div></div>
+  </div>
+  <div class="viz2 vp"><h3>최근 변동<small id="v-rc-sub"></small></h3><div id="v-recent"></div></div>
 
   <div class="controls">
     <div class="grp" id="type-filter"></div>
@@ -2994,6 +3032,39 @@ function render(){
     </tr>`).join('');
 }
 render();
+// ===== 요약 시각화 (2026-12-01 추가) — 전체 딜 기준, 필터와 무관 =====
+(function(){
+  const TC={"경영권 매각":"#3b82f6","PEF 엑시트":"#a78bfa","지분매각":"#22c55e","사업부 매각":"#22d3ee","구조조정·공개매각":"#f59e0b"};
+  const ORDER=["경영권 매각","PEF 엑시트","지분매각","사업부 매각","구조조정·공개매각"];
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const short=s=>esc(String(s).replace(/\s*\(.*$/,'').slice(0,26));
+  const jump=q=>{const el=document.getElementById('q');el.value=q;state.q=q;render();document.querySelector('.controls').scrollIntoView({behavior:'smooth'});};
+  window.__jump=jump;
+  document.getElementById('v-lg').innerHTML=ORDER.map(t=>`<span><i style="background:${TC[t]}"></i>${t} ${DEALS.filter(d=>d.type===t).length}</span>`).join('');
+  const maxN=Math.max(...[0,1,2,3,4,5].map(r=>DEALS.filter(d=>d.stageRank===r).length));
+  let ph='';
+  for(let r=5;r>=0;r--){
+    const L=DEALS.filter(d=>d.stageRank===r), sz=L.reduce((s,d)=>s+(d.size||0),0);
+    const segs=ORDER.map(t=>{const n=L.filter(d=>d.type===t).length;return n?`<span title="${t} ${n}건" style="width:${n/maxN*100}%;background:${TC[t]}"></span>`:'';}).join('');
+    ph+=`<div class="prow"><span class="lb">${r===5?'5단계 · 우협·본계약↑':r+'단계'}</span><div class="bar">${segs}</div><span class="vl">${L.length}건 <small>${fmt(sz)}</small></span></div>`;
+  }
+  document.getElementById('v-pipe').innerHTML=ph;
+  const SH=['#3b4a63','#35588c','#3567ad','#3b78cc','#4f8fe6','#7ab0ff'];
+  const top=[...DEALS].filter(d=>d.size>0).sort((a,b)=>b.size-a.size).slice(0,10), mx=top.length?top[0].size:1;
+  document.getElementById('v-top').innerHTML=top.map(d=>`<div class="trow" onclick="__jump(${esc(JSON.stringify(String(d.target).replace(/\s*\(.*$/,'')))})" title="${esc(d.target)} · ${d.stageRank}단계"><span class="nm">${short(d.target)}${d.hanwha?'<span class="hw">한화</span>':''}</span><div class="bar" style="width:${Math.max(d.size/mx*100,2)}%;background:${SH[d.stageRank]}"></div><span class="vl">${fmt(d.size)}</span></div>`).join('');
+  const WIN=7, recent=DEALS.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&daysBetween(d.date,META.asOf)<=WIN&&daysBetween(d.date,META.asOf)>=0)
+    .sort((a,b)=>b.date.localeCompare(a.date)||b.size-a.size).slice(0,12);
+  const tag=d=>{
+    if(d.reset&&daysBetween(d.reset,META.asOf)<=WIN) return ['g-reset','원점회귀'];
+    if(/종결|매각 완료|인수 완료|양도 완료/.test(d.stage.replace(/^[^가-힣A-Za-z0-9]+/,'').slice(0,12))&&!/예정|목표/.test(d.stage.slice(0,20))) return ['g-done','종결'];
+    if(daysBetween(d.firstSeen,META.asOf)<=WIN) return ['g-new','신규'];
+    if(/연기|지연/.test(d.stage.slice(0,60))) return ['g-delay','일정 연기'];
+    return ['g-move','단계 변동'];
+  };
+  document.getElementById('v-rc-sub').textContent=`최근 ${WIN}일 · 최근 단계 변동일 기준 · 최대 12건 · 구분은 자동 분류`;
+  document.getElementById('v-recent').innerHTML=recent.length?recent.map(d=>{const g=tag(d);
+    return `<div class="rrow" onclick="__jump(${esc(JSON.stringify(String(d.target).replace(/\s*\(.*$/,'')))})"><span class="dt">${d.date.slice(5).replace('-','/')}</span><span class="tg ${g[0]}">${g[1]}</span><span class="tx"><b>${short(d.target)}</b>${d.hanwha?'<span class="hw">한화</span>':''} — ${esc(d.stage.replace(/^[^가-힣A-Za-z0-9]+/,'').split(/\s—\s|\(\d/)[0].slice(0,70))}</span></div>`;}).join(''):'<div class="note">최근 변동 없음</div>';
+})();
 </script>
 </body>
 </html>
