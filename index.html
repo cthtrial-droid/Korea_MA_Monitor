@@ -20,7 +20,8 @@
   .badge{display:inline-block;background:var(--panel);border:1px solid var(--line);
     color:var(--accent2);font-size:12px;padding:2px 9px;border-radius:99px;margin-left:8px}
   /* KPI */
-  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}
+  .kpi .ksub{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45}
   .kpi{background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--line);
     border-radius:12px;padding:16px 18px}
   .kpi .label{font-size:12px;color:var(--muted)}
@@ -133,10 +134,11 @@
   </header>
 
   <div class="kpis">
-    <div class="kpi"><div class="label">추적 딜 건수</div><div class="val" id="k-count">–</div></div>
-    <div class="kpi"><div class="label">총 거래규모(추정 합계)</div><div class="val" id="k-size">–</div></div>
-    <div class="kpi"><div class="label">신규 포착(오늘)</div><div class="val" id="k-new">–</div></div>
-    <div class="kpi"><div class="label">한화그룹 관련</div><div class="val" id="k-hw">–</div></div>
+    <div class="kpi" id="k1"><div class="label"></div><div class="val">–</div><div class="ksub"></div></div>
+    <div class="kpi" id="k2"><div class="label"></div><div class="val">–</div><div class="ksub"></div></div>
+    <div class="kpi" id="k3"><div class="label"></div><div class="val">–</div><div class="ksub"></div></div>
+    <div class="kpi" id="k4"><div class="label"></div><div class="val">–</div><div class="ksub"></div></div>
+    <div class="kpi" id="k5"><div class="label"></div><div class="val">–</div><div class="ksub"></div></div>
   </div>
 
   <div class="tabs"><span class="tab on" data-t="sum">요약 차트</span><span class="tab" data-t="seller">매도자 맵</span><span class="tab" data-t="buyer">매수자 맵</span></div>
@@ -4293,6 +4295,41 @@ function statusBadge(d){
   return reset+`<span class="st st-cont">계속 D+${age}</span>`+info;
 }
 
+// ===== KPI (2026-12-01 개편) — 탭별로 다른 지표 =====
+window.__mode='sum';
+function isDone(d){const s=String(d.stage).replace(/^[^가-힣A-Za-z0-9]+/,'');return /종결|매각 완료|인수 완료|양도 완료/.test(s.slice(0,12))&&!/예정|목표/.test(s.slice(0,20));}
+function setK(i,label,val,sub){const e=document.getElementById('k'+i);e.querySelector('.label').innerHTML=label;e.querySelector('.val').innerHTML=val;e.querySelector('.val').style.fontSize=/^[0-9–]/.test(String(val))?'':'18px';e.querySelector('.ksub').innerHTML=sub||'';}
+function kpi(list){
+  const m=window.__mode, sz=a=>a.reduce((s,d)=>s+(d.size||0),0), age=d=>daysBetween(d.firstSeen,META.asOf);
+  if(m==='sum'){
+    const stop=list.filter(d=>d.stageRank===0), done=list.filter(d=>d.stageRank>0&&isDone(d));
+    const live=list.filter(d=>d.stageRank>0&&!isDone(d)), firm=live.filter(d=>d.stageRank===5), nego=live.filter(d=>d.stageRank<5);
+    const wk=list.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&daysBetween(d.date,META.asOf)>=0&&daysBetween(d.date,META.asOf)<=7);
+    setK(1,'진행 중 딜',live.length+' <small>건</small>',`본계약·우협 ${firm.length} · 협상·탐색 ${nego.length}`);
+    setK(2,'진행 중 거래규모',fmt(sz(live)),`본계약·우협 ${fmt(sz(firm))} · 협상·탐색 ${fmt(sz(nego))}(거론치 포함)`);
+    setK(3,'최근 7일',list.filter(d=>age(d)<=7).length+' <small>건 신규</small>',`단계 변동 ${wk.length}건 · 오늘 신규 ${list.filter(d=>age(d)<=0).length}건`);
+    setK(4,'종결 / 중단·원점',done.length+' <small>/ '+stop.length+' 건</small>',`종결 ${fmt(sz(done))} · 중단 ${fmt(sz(stop))} — 진행 중 합계에서 제외`);
+    setK(5,'한화그룹 관련',list.filter(d=>d.hanwha).length+' <small>건</small>',`진행 중 ${live.filter(d=>d.hanwha).length}건`);
+    return;
+  }
+  const key=m==='seller'?'_s':'_b', other=m==='seller'?'_b':'_s', who=m==='seller'?'매도':'매수';
+  const ids=d=>(m==='seller'?(d._s||[]):(d._b||[]).map(x=>x[0])), oids=d=>(m==='seller'?(d._b||[]).map(x=>x[0]):(d._s||[]));
+  const named=id=>id&&id[0]!=='~'&&typeof ENT!=='undefined'&&ENT[id];
+  const C={}, Z={}, O=new Set();
+  DEALS.forEach(d=>{new Set(ids(d)).forEach(id=>{if(named(id)){C[id]=(C[id]||0)+1;Z[id]=(Z[id]||0)+(d.size||0);}});oids(d).forEach(id=>{if(named(id))O.add(id);});});
+  const hubs=Object.keys(C).filter(id=>C[id]>=2).sort((a,b)=>C[b]-C[a]||Z[b]-Z[a]);
+  const covered=DEALS.filter(d=>ids(d).length).length, ind=DEALS.filter(d=>ids(d).length&&ids(d).every(id=>!named(id))).length;
+  const byKind=k=>DEALS.filter(d=>ids(d).some(id=>named(id)&&ENT[id].k===k)).length;
+  const t=hubs[0];
+  setK(1,`${who} 주체(2건 이상)`,hubs.length+' <small>곳</small>',`${who}자 확인 딜 ${covered}건 중 개별 ${who}자 ${ind}건`);
+  setK(2,`최다 ${who}`,t?ENT[t].n:'–',t?`${C[t]}건 · ${fmt(Z[t])}`:'');
+  setK(3,'유형별 딜 수',`${byKind('chaebol')} <small>대기업 · </small>${byKind('pef')} <small>PEF</small>`,`금융 ${byKind('fin')} · 공적·구조조정 ${byKind('public')} · 해외 ${byKind('foreign')}`);
+  if(m==='buyer'){const f=DEALS.filter(d=>(d._b||[]).some(x=>x[1])).length, c=DEALS.filter(d=>(d._b||[]).length&&!(d._b||[]).some(x=>x[1])).length;
+    setK(4,'확정·우협 / 후보',f+' <small>/ '+c+' 건</small>','0단계·매수자 미정 딜 제외');}
+  else {const p=DEALS.filter(d=>ids(d).some(id=>named(id)&&ENT[id].k==='pef')&&d.stageRank>0&&!isDone(d)).length;
+    setK(4,'PEF 회수 진행 중',p+' <small>건</small>','PEF·운용사가 매도자인 미종결 딜');}
+  setK(5,'양방향 주체',hubs.filter(id=>O.has(id)).length+' <small>곳</small>',`${who} 주체 중 반대편에도 등장`);
+}
 function render(){
   let list=DEALS.filter(d=>state.types.has(d.type));
   if(state.hwOnly) list=list.filter(d=>d.hanwha);
@@ -4301,12 +4338,7 @@ function render(){
   const k=state.sort;
   list.sort((a,b)=> (typeof a[k]==='number'? b[k]-a[k] : String(b[k]).localeCompare(String(a[k]))) );
 
-  // KPI
-  document.getElementById('k-count').innerHTML=list.length+' <small>건</small>';
-  const tot=list.reduce((s,d)=>s+(d.size||0),0);
-  document.getElementById('k-size').innerHTML=fmt(tot);
-  document.getElementById('k-new').innerHTML=list.filter(d=>daysBetween(d.firstSeen,META.asOf)<=0).length+' <small>건</small>';
-  document.getElementById('k-hw').innerHTML=list.filter(d=>d.hanwha).length+' <small>건</small>';
+  kpi(list); window.__lastList=list;
   document.getElementById('count').textContent=list.length+'건 표시';
 
   document.getElementById('rows').innerHTML=list.map(d=>`
@@ -4370,6 +4402,7 @@ render();
     const m=t.dataset.t;
     document.getElementById('tab-sum').style.display=m==='sum'?'':'none';
     document.getElementById('tab-graph').style.display=m==='sum'?'none':'';
+    window.__mode=m; kpi(window.__lastList||DEALS);
     if(m!=='sum'){G.mode=m;G.focus=null;boot();}
   });
   function boot(){
