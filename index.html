@@ -4432,8 +4432,8 @@ render();
     const root=svg.append('g');
     const zm=d3.zoom().scaleExtent([0.3,4]).on('zoom',ev=>root.attr('transform',ev.transform)); svg.call(zm);
     svg.on('click',ev=>{if(ev.target===box){G.focus=null;paint();side();}});
-    const lsel=root.append('g').selectAll('line').data(L).join('line').attr('stroke','#41506b').attr('stroke-width',1)
-      .attr('stroke-dasharray',l=>l.firm?null:'4 3');
+    const lsel=root.append('g').selectAll('line').data(L).join('line').attr('stroke','#7d92b8').attr('stroke-width',1.6)
+      .attr('stroke-dasharray',l=>l.firm?null:'5 4');
     const dsel=root.append('g').selectAll('circle').data(dn).join('circle').attr('r',n=>n.r)
       .attr('fill',n=>SC[n.d.stageRank]).attr('stroke',n=>n.d.hanwha?'#f97316':'#0f172a').attr('stroke-width',n=>n.d.hanwha?2:1)
       .style('cursor','pointer');
@@ -4472,7 +4472,7 @@ render();
       nodes.forEach(n=>{const pad=n.hub?Math.max(n.r,n.name.length*4.5):n.r;x0=Math.min(x0,n.x-pad);x1=Math.max(x1,n.x+pad);y0=Math.min(y0,n.y-n.r-16);y1=Math.max(y1,n.y+n.r+22);});
       const s=Math.min(W/(x1-x0+40),Hh/(y1-y0+40),1.4);
       svg.call(zm.transform,d3.zoomIdentity.translate(W/2-s*(x0+x1)/2,Hh/2-s*(y0+y1)/2).scale(s));
-      const k=1/Math.max(s,0.55); hl.attr('font-size',h=>(h.pile?11:12.5)*k).attr('stroke-width',3.5*k).attr('dy',h=>h.r+14*k); dl.attr('font-size',10.5*k).attr('stroke-width',3*k);
+      const k=1/Math.max(s,0.55); hl.attr('font-size',h=>(h.pile?11:12.5)*k).attr('stroke-width',3.5*k).attr('dy',h=>h.r+14*k); dl.attr('font-size',10.5*k).attr('stroke-width',3*k); lsel.attr('stroke-width',1.6*k).attr('stroke-dasharray',l=>l.firm?null:(5*k)+' '+(4*k));
     })();
     hsel.call(d3.drag().on('start',(ev,n)=>{if(!ev.active)sim.alphaTarget(0.2).restart();n.fx=n.x;n.fy=n.y;})
       .on('drag',(ev,n)=>{n.fx=ev.x;n.fy=ev.y;}).on('end',(ev,n)=>{if(!ev.active)sim.alphaTarget(0);n.fx=null;n.fy=null;}));
@@ -4484,7 +4484,7 @@ render();
       hsel.attr('opacity',h=>op(h.id)); hl.attr('opacity',h=>op(h.id));
       dsel.attr('opacity',n=>op(n.id));
       dl.attr('opacity',n=>f&&on.has(n.id)?1:0);
-      lsel.attr('opacity',l=>!f?0.55:(l.source.id===f?0.95:0.06)).attr('stroke',l=>f&&l.source.id===f?'#9fb0c8':'#41506b');
+      lsel.attr('opacity',l=>!f?0.85:(l.source.id===f?1:0.07)).attr('stroke',l=>f&&l.source.id===f?'#dbe6f7':'#7d92b8');
     }
     function side(){
       const el=document.getElementById('g-side'), who=mode==='seller'?'매도자':'매수자', opp=mode==='seller'?'매수자':'매도자';
