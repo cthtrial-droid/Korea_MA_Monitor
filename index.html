@@ -124,6 +124,39 @@
   .gbtn{margin:4px 0 8px;padding:7px 10px;border:1px solid var(--accent2);color:var(--accent2);border-radius:8px;cursor:pointer;text-align:center;font-size:12px}
   .gbtn:hover{background:rgba(34,211,238,.1)}
   @media(max-width:980px){.gwrap{grid-template-columns:1fr}}
+  /* 기업 M&A 검색 (2026-12-09 추가) */
+  .cs{background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px}
+  .cs-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .cs-row h3{font-size:14px;font-weight:700;white-space:nowrap}
+  .cs-box{position:relative;flex:1;min-width:260px}
+  .cs-box input{width:100%;font-size:14px;padding:9px 34px 9px 12px;min-width:0}
+  #cs-q::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+  .cs-x{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);cursor:pointer;font-size:15px;display:none}
+  .cs-sug{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#0f1829;border:1px solid var(--line);border-radius:8px;max-height:300px;overflow:auto;z-index:20;display:none}
+  .cs-sug div{padding:7px 12px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+  .cs-sug div small{color:var(--muted);white-space:nowrap}
+  .cs-sug div.on,.cs-sug div:hover{background:#1e2b44}
+  .cs-hint{font-size:11.5px;color:var(--muted)}
+  .cs-res{margin-top:12px;display:none}
+  .cs-sum{font-size:13px;margin-bottom:8px}
+  .cs-sum b{color:var(--accent2)}
+  .cs-grp{margin-top:10px}
+  .cs-grp h4{font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:6px}
+  .cs-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--panel)}
+  .cs-card .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .cs-card .hd b{font-size:13.5px}
+  .cs-card .mt{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.55}
+  .cs-card .mt span{color:var(--text)}
+  .cs-card .sg{font-size:12.5px;margin-top:6px}
+  .cs-lv{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:rgba(59,130,246,.18);color:#60a5fa}
+  .cs-lv.r0{background:rgba(239,68,68,.18);color:#f87171}
+  .cs-lv.r5{background:rgba(34,197,94,.18);color:var(--green)}
+  .cs-tl{margin-top:8px;border-left:2px solid var(--line);padding-left:10px;display:none}
+  .cs-tl div{font-size:12px;color:var(--muted);padding:3px 0;line-height:1.55}
+  .cs-tl div i{font-style:normal;font-weight:700;color:var(--amber)}
+  .cs-act{font-size:12px;color:var(--accent2);cursor:pointer;margin-right:12px}
+  .cs-act:hover{text-decoration:underline}
+  mark.cs-hl{background:rgba(250,204,21,.28);color:inherit;border-radius:2px;padding:0 1px}
 </style>
 </head>
 <body>
@@ -132,6 +165,20 @@
     <h1>국내 M&amp;A · 지분매각 일일 모니터링 <span class="badge" id="asof"></span></h1>
     <div class="sub">경영권 M&amp;A · PEF/바이아웃 · 구조조정/회생 딜 중심 &nbsp;|&nbsp; 거래규모 500억원 이상 <b style="color:var(--amber)">(한화그룹 관련 딜은 금액 무관 포함)</b> &nbsp;|&nbsp; 단위: 억원 &nbsp;|&nbsp; <span id="updated"></span></div>
   </header>
+
+  <!-- 기업 M&A 검색 (2026-12-09 추가) -->
+  <div class="cs" id="cs">
+    <div class="cs-row">
+      <h3>🔍 기업 M&amp;A 검색</h3>
+      <div class="cs-box">
+        <input type="search" id="cs-q" placeholder="회사명·그룹·운용사 입력 (예: 다올투자증권, 유진, MBK, 한화)" autocomplete="off">
+        <span class="cs-x" id="cs-x" title="지우기">✕</span>
+        <div class="cs-sug" id="cs-sug"></div>
+      </div>
+      <span class="cs-hint">대상 기업·매도자·매수자(후보 포함)·진행 경과 전체를 찾습니다 · 띄어쓰기·㈜ 표기 무관</span>
+    </div>
+    <div class="cs-res" id="cs-res"></div>
+  </div>
 
   <div class="kpis">
     <div class="kpi" id="k1"><div class="label"></div><div class="val">–</div><div class="ksub"></div></div>
@@ -4626,7 +4673,8 @@ function render(){
   let list=DEALS.filter(d=>state.types.has(d.type));
   if(state.hwOnly) list=list.filter(d=>d.hanwha);
   if(state.q){const q=state.q.toLowerCase();
-    list=list.filter(d=>(d.target+d.seller+d.buyer+d.sector).toLowerCase().includes(q));}
+    const nz=window.__csNorm||(s=>String(s).toLowerCase()), z=nz(state.q);
+    list=list.filter(d=>nz(d.target+d.seller+d.buyer+d.sector).includes(z));}
   const k=state.sort;
   list.sort((a,b)=> (typeof a[k]==='number'? b[k]-a[k] : String(b[k]).localeCompare(String(a[k]))) );
 
@@ -4836,6 +4884,96 @@ render();
     window.__gPaint=()=>{paint();side();};
     paint(); side();
   }
+})();
+// ===== 기업 M&A 검색 (2026-12-09 추가) — 대상·매도·매수·경과 언급을 역할별로 묶어 표시 =====
+(function(){
+  const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const norm=s=>String(s==null?'':s).toLowerCase().replace(/㈜|\(주\)|주식회사/g,'').replace(/[\s·.,'"‘’“”()\[\]{}\-_/]/g,'');
+  const short=s=>String(s).replace(/\s*\(.*$/,'').trim();
+  const STG=['중단·무산','검토·물밑 타진','매각 착수·예비입찰','본입찰·숏리스트','우협·MOU','본계약(SPA)·종결'];
+  const hasEnt=typeof ENT!=='undefined';
+  const inp=document.getElementById('cs-q'), sug=document.getElementById('cs-sug'), res=document.getElementById('cs-res'), xb=document.getElementById('cs-x');
+  // 자동완성 후보: 대상 기업명 + 대응표 주체(그룹·운용사)
+  const pool=[], seen=new Set();
+  DEALS.forEach(d=>{const n=short(d.target);if(n&&!seen.has(n)){seen.add(n);pool.push({n,k:'대상 기업'});}});
+  if(hasEnt) Object.keys(ENT).forEach(id=>{if(id[0]==='~')return;const n=ENT[id].n;if(n&&!seen.has(n)){seen.add(n);pool.push({n,k:'그룹·운용사',id});}});
+  pool.forEach(p=>p.z=norm(p.n));
+  // 하이라이트(원문 위치 기준, 공백 무시 매칭은 원문 그대로 일치하는 부분만 표시)
+  function hl(text,q){const t=esc(text);if(!q)return t;const r=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');try{return t.replace(new RegExp('('+esc(r)+')','gi'),'<mark class="cs-hl">$1</mark>');}catch(e){return t;}}
+  function entIds(q){if(!hasEnt)return [];const z=norm(q);return Object.keys(ENT).filter(id=>id[0]!=='~'&&norm(ENT[id].n)===z);}
+  function search(q){
+    const z=norm(q); if(!z) return null;
+    const ids=entIds(q);
+    const G={tg:[],sl:[],by:[],mt:[]};
+    DEALS.forEach((d,i)=>{
+      const sIds=d._s||[], bIds=(d._b||[]).map(x=>x[0]);
+      if(norm(short(d.target)).includes(z)) G.tg.push(d);
+      else if(norm(d.seller).includes(z)||ids.some(id=>sIds.includes(id))) G.sl.push(d);
+      else if(norm(d.buyer).includes(z)||ids.some(id=>bIds.includes(id))) G.by.push(d);
+      else if(norm(d.target+d.stage+d.note+d.sector+d.sizeNote).includes(z)) G.mt.push(d);
+    });
+    const ord=(a,b)=>String(b.date).localeCompare(String(a.date))||b.stageRank-a.stageRank;
+    Object.values(G).forEach(a=>a.sort(ord));
+    return G;
+  }
+  function timeline(note){
+    return String(note||'').split(/\s*｜\s*/).filter(Boolean).map(s=>{
+      const m=s.match(/^(\[[^\]]+\])\s*(.*)$/s);
+      return `<div>${m?`<i>${esc(m[1])}</i> ${esc(m[2])}`:esc(s)}</div>`;}).join('');
+  }
+  function card(d,q,role){
+    const r=d.stageRank, lv=`<span class="cs-lv r${r}">${r}단계 · ${STG[r]}</span>`;
+    const n=String(d.note||'').split(/\s*｜\s*/).filter(Boolean).length;
+    return `<div class="cs-card">
+      <div class="hd"><b>${hl(d.target,q)}</b>${d.hanwha?'<span class="hw">한화</span>':''}<span class="pill ${typeClass(d.type)}">${esc(d.type)}</span>${lv}${d.reset&&daysBetween(d.reset,META.asOf)<=30?'<span class="st st-reset">🔄 원점회귀</span>':''}</div>
+      <div class="mt">거래규모 <span>${fmt(d.size)}</span> · 최근 변동 <span>${esc(d.date)}</span> · 최초 포착 ${esc(d.firstSeen)}${d.reset?` · 리셋 ${esc(d.reset)}`:''} · ${esc(d.sector)}</div>
+      <div class="mt">매도 <span>${hl(d.seller,q)}</span><br>매수 <span>${hl(d.buyer,q)}</span></div>
+      <div class="sg">${hl(d.stage,q)}</div>
+      <div class="mt" style="margin-top:6px"><span class="cs-act" data-tl="1">진행 경과 ${n}건 ▾</span><a class="cs-act" href="${esc(d.url)}" target="_blank" style="text-decoration:none">${esc(d.source)} ↗</a><span class="cs-act" data-jump="${esc(short(d.target))}">아래 표에서 보기</span></div>
+      <div class="cs-tl">${timeline(d.note)}${d.sizeNote?`<div><i>[규모 근거]</i> ${esc(d.sizeNote)}</div>`:''}</div>
+    </div>`;
+  }
+  function show(q){
+    q=String(q||'').trim(); xb.style.display=q?'block':'none';
+    if(!q){res.style.display='none';res.innerHTML='';return;}
+    const G=search(q), tot=G.tg.length+G.sl.length+G.by.length+G.mt.length;
+    if(!tot){res.style.display='block';res.innerHTML=`<div class="cs-sum">「${esc(q)}」 관련 추적 딜이 없습니다. <span class="cs-hint">편입 기준: 거래규모 500억원 이상(한화그룹 관련은 전건) · 추적 개시 2026-06-25 이후</span></div>`;return;}
+    const sec=(t,a)=>a.length?`<div class="cs-grp"><h4>${t} · ${a.length}건</h4>${a.map(d=>card(d,q)).join('')}</div>`:'';
+    res.innerHTML=`<div class="cs-sum">「<b>${esc(q)}</b>」 관련 딜 <b>${tot}</b>건 — 대상 기업 ${G.tg.length} · 매도자 ${G.sl.length} · 매수자·인수후보 ${G.by.length} · 경과 언급 ${G.mt.length}</div>`+
+      sec('대상 기업으로 등장',G.tg)+sec('매도자로 등장',G.sl)+sec('매수자·인수후보로 등장',G.by)+sec('진행 경과·비고에서 언급',G.mt);
+    res.style.display='block';
+    res.querySelectorAll('[data-tl]').forEach(a=>a.onclick=()=>{const tl=a.closest('.cs-card').querySelector('.cs-tl');const o=tl.style.display==='block';tl.style.display=o?'none':'block';a.textContent=a.textContent.replace(o?'▴':'▾',o?'▾':'▴');});
+    res.querySelectorAll('[data-jump]').forEach(a=>a.onclick=()=>window.__jump&&window.__jump(a.dataset.jump));
+    try{history.replaceState(null,'','#q='+encodeURIComponent(q));}catch(e){}
+  }
+  let cur=-1;
+  function suggest(){
+    const z=norm(inp.value); cur=-1;
+    if(!z){sug.style.display='none';return;}
+    const L=pool.filter(p=>p.z.includes(z)).sort((a,b)=>(b.z.startsWith(z)-a.z.startsWith(z))||a.n.length-b.n.length).slice(0,10);
+    if(!L.length){sug.style.display='none';return;}
+    sug.innerHTML=L.map((p,i)=>`<div data-i="${i}" data-n="${esc(p.n)}">${esc(p.n)}<small>${p.k}</small></div>`).join('');
+    sug.style.display='block';
+    sug.querySelectorAll('div').forEach(el=>el.onmousedown=e=>{e.preventDefault();pick(el.dataset.n);});
+  }
+  function pick(n){inp.value=n;sug.style.display='none';show(n);}
+  let tmr;
+  inp.addEventListener('input',()=>{suggest();clearTimeout(tmr);tmr=setTimeout(()=>show(inp.value),250);});
+  inp.addEventListener('keydown',e=>{
+    const it=[...sug.querySelectorAll('div')];
+    if(e.key==='ArrowDown'&&it.length){e.preventDefault();cur=(cur+1)%it.length;}
+    else if(e.key==='ArrowUp'&&it.length){e.preventDefault();cur=(cur-1+it.length)%it.length;}
+    else if(e.key==='Enter'){e.preventDefault();if(cur>=0&&it[cur])pick(it[cur].dataset.n);else{sug.style.display='none';show(inp.value);}return;}
+    else if(e.key==='Escape'){sug.style.display='none';return;}
+    it.forEach((x,i)=>x.classList.toggle('on',i===cur));
+  });
+  inp.addEventListener('blur',()=>setTimeout(()=>sug.style.display='none',150));
+  xb.onclick=()=>{inp.value='';show('');sug.style.display='none';try{history.replaceState(null,'',location.pathname);}catch(e){}inp.focus();};
+  // 하단 표 검색도 띄어쓰기·㈜ 무관하게 매칭되도록 보강
+  window.__csNorm=norm;
+  // 공유 링크(#q=회사명) 지원
+  const h=decodeURIComponent((location.hash.match(/#q=(.*)$/)||[])[1]||'');
+  if(h){inp.value=h;show(h);}
 })();
 </script>
 </body>
